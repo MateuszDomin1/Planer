@@ -117,7 +117,7 @@ let tt;const toast=(m,undo)=>{clearTimeout(tt);const b=$('toast');b.innerHTML='<
   ($('dlg').open?$('dlg'):document.body).append(b);b.hidden=false;tt=setTimeout(()=>b.hidden=true,6000)};
 
 // ---------- state of the view ----------
-const U={tab:'dzis',day:today(),list:'my',cal:'month',hide:false,fold:false,sort:'new',tasks:true};
+const U={tab:'dzis',day:today(),list:'',cal:'month',hide:false,fold:false,sort:'new',tasks:true};
 try{Object.assign(U,JSON.parse(localStorage.getItem('planer-ui')||'{}'),{day:today()})}catch{}
 const keep=()=>{try{const{day,quiet,...r}=U;localStorage.setItem('planer-ui',JSON.stringify(r))}catch{}};
 
@@ -133,9 +133,9 @@ const str=h=>{const n=streak(h);return`<span class="str ${n?'on':''}" title="Ser
 
 // ---------- tasks ----------
 const inMy=t=>t.my===today()||t.due&&t.due<=today()&&!t.done||t.due===today();
-const SM={my:['Mój dzień','sun'],star:['Ważne','star'],plan:['Zaplanowane','cal'],'':['Zadania','list'],all:['Wszystkie','list']};
 const lists=()=>of('list').sort((a,b)=>(a.o??0)-(b.o??0));
-const pick={my:inMy,star:t=>t.star,plan:t=>t.due,all:()=>true},inList=l=>pick[l]||(t=>(t.list||'')===l);
+// The tab shows only the person's own lists. '' stands for tasks that are on none of them.
+const listOf=t=>t.list&&get(t.list)?t.list:'',inList=l=>t=>listOf(t)===l;
 const sorted=a=>a.sort((x,y)=>({new:0,due:(x.due||'9').localeCompare(y.due||'9'),abc:x.title.localeCompare(y.title,'pl'),star:!!y.star-!!x.star})[U.sort]||(y.at||0)-(x.at||0));
 const nextDue=(s,r)=>{if(r==='day')return add(s,1);if(r==='week')return add(s,7);if(r==='two')return add(s,14);if(r==='work'){let d=add(s,1);while(W(d)>4)d=add(d,1);return d}
   const y=+s.slice(0,4),m=+s.slice(5,7)-1+(r==='year'?12:1),last=new Date(Date.UTC(y,m+1,0)).getUTCDate();return new Date(Date.UTC(y,m,Math.min(+s.slice(8),last))).toISOString().slice(0,10)};
@@ -144,7 +144,7 @@ const tickTask=id=>{const t=get(id);if(!t)return;
   let next='';if(t.rep){const from=t.due||today();let d=nextDue(from,t.rep);while(d<today())d=nextDue(d,t.rep);const{id:_,...c}=t;next=make({...c,due:d,my:'',done:false,next:'',was:'',at:Date.now(),steps:(t.steps||[]).map(s=>({...s,d:false}))})}
   patch(id,{done:true,doneAt:Date.now(),was:t.rep||'',rep:'',next});
   toast(next?'Ukończone. Następne: '+nice(get(next).due):'Ukończone',()=>tickTask(id))};
-const meta=(t,where)=>{const a=[],s=t.steps||[];if(where){const l=t.list&&get(t.list);a.push(E(l?l.name:'Zadania'))}if(s.length)a.push(s.filter(x=>x.d).length+' z '+s.length);if(t.due)a.push(`<span class="${t.due<today()&&!t.done?'late':''}">${E(nice(t.due))}</span>`);if(t.rep||t.was)a.push(REP[t.rep||t.was].toLowerCase());if(t.note)a.push('notatka');return a.length?`<small>${a.join(' · ')}</small>`:''};
+const meta=(t,where)=>{const a=[],s=t.steps||[];if(where){const l=t.list&&get(t.list);if(l)a.push(E(l.name))}if(s.length)a.push(s.filter(x=>x.d).length+' z '+s.length);if(t.due)a.push(`<span class="${t.due<today()&&!t.done?'late':''}">${E(nice(t.due))}</span>`);if(t.rep||t.was)a.push(REP[t.rep||t.was].toLowerCase());if(t.note)a.push('notatka');return a.length?`<small>${a.join(' · ')}</small>`:''};
 const task=(t,where)=>`<div class="row ${t.done?'done':''}"><button class="ck ${t.done?'on':''}" data-a="tick" data-id="${E(t.id)}" aria-label="${t.done?'Cofnij ukończenie':'Ukończ'}: ${E(t.title)}"><i>${t.done?I('check'):''}</i></button><button class="tx" data-a="task" data-id="${E(t.id)}"><span>${E(t.title)}</span>${meta(t,where)}</button><button class="ib star ${t.star?'on':''}" data-a="star" data-id="${E(t.id)}" aria-pressed="${!!t.star}" aria-label="Ważne: ${E(t.title)}">${I('star')}</button></div>`;
 
 // ---------- calendar ----------
@@ -184,10 +184,11 @@ const V={
  nawyki:()=>{const a=add(U.day,-W(U.day)),hs=habits(),vis=hs.filter(h=>!U.hide||st(h,U.day)!=='d');
   return[bar('Nawyki',ib(U.hide?'eye':'off',U.hide?'Pokaż ukończone':'Ukryj ukończone','hide')+mv()+ib('plus','Nowy nawyk','newhab'))+week(),
   (vis.map(h=>`<div class="hab"><div class="t"><button data-a="habit" data-id="${E(h.id)}">${E(h.name)}</button>${str(h)}</div><div class="cells">${DS.map((d,i)=>{const s=add(a,i),x=st(h,s);return`<button data-a="cell" data-id="${E(h.id)}" data-d="${s}" class="${x||''} ${s===today()?'n':''} ${s>today()?'f':''}" ${s>today()?'disabled':''} aria-label="${E(F(s,{weekday:'long',day:'numeric'}))}: ${SAY[x]}">${IC[x]?I(IC[x]):''}</button>`}).join('')}</div></div>`).join('')||`<p class="empty">${hs.length?'Wszystko na ten dzień ukończone.':'Nie masz jeszcze nawyków.'}</p>`)+(hs.length?`<p class="meta" style="padding:12px 0">Stuknij dzień raz: zrobione. Drugi raz: skip, który nie przerywa serii. Trzeci raz: puste.${U.hide&&vis.length<hs.length?' Ukryte: '+(hs.length-vis.length)+'.':''}</p>`:'')+`<button class="lnk" data-a="newhab">${I('plus')}Dodaj nawyk</button>`]},
- zadania:()=>{const l=U.list,L=get(l);if(!(l in SM)&&!L)U.list='';const cur=U.list,name=SM[cur]?SM[cur][0]:L.name,ts=of('task').filter(inList(cur)),op=sorted(ts.filter(t=>!t.done)),dn=ts.filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)),n=f=>of('task').filter(t=>!t.done&&f(t)).length||'',w=cur in pick;
-  const c=(id,nm,ic)=>`<button data-a="list" data-id="${E(id)}" class="${cur===id?'on':''}" aria-pressed="${cur===id}">${ic}${E(nm)} ${n(inList(id))}</button>`;
-  const grp=cur==='plan'?[['Zaległe',t=>t.due<today()],['Dziś',t=>t.due===today()],['Jutro',t=>t.due===add(today(),1)],['Później',t=>t.due>add(today(),1)]].map(([g,f])=>{const x=op.filter(f).sort((a,b)=>a.due.localeCompare(b.due));return x.length?`<h2><span>${g}</span></h2>`+x.map(t=>task(t,true)).join(''):''}).join(''):op.map(t=>task(t,w)).join('');
-  return[bar(name,ib('find','Szukaj','find')+(L?ib('dots','Edytuj listę','editlist',`data-id="${E(cur)}"`):''))+`<div class="chips">${Object.entries(SM).map(([k,v])=>c(k,v[0],I(v[1]))).join('')}${lists().map(x=>c(x.id,x.name,`<i class="dot" style="background:${E(x.c)};box-shadow:0 0 0 2px #fff"></i>`)).join('')}<button data-a="newlist">${I('plus')}Lista</button></div>`,
+ zadania:()=>{const ls=lists(),loose=of('task').some(t=>!listOf(t));if(!ls.some(l=>l.id===U.list)&&!(U.list===''&&loose))U.list=ls[0]?.id??'';
+  if(!ls.length&&!loose)return[bar('Moje listy',''),`<p class="empty">Nie masz jeszcze żadnej listy.</p><button class="go" data-a="newlist" style="max-width:320px">Utwórz pierwszą listę</button>`];
+  const cur=U.list,L=get(cur),name=L?L.name:'Bez listy',ts=of('task').filter(inList(cur)),op=sorted(ts.filter(t=>!t.done)),dn=ts.filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)),w=false,grp=op.map(t=>task(t,w)).join('');
+  const c=(id,nm,ic)=>`<button data-a="list" data-id="${E(id)}" class="${cur===id?'on':''}" aria-pressed="${cur===id}">${ic}${E(nm)} ${of('task').filter(t=>!t.done&&inList(id)(t)).length||''}</button>`;
+  return[bar(name,ib('find','Szukaj','find')+(L?ib('dots','Edytuj listę','editlist',`data-id="${E(cur)}"`):''))+`<div class="chips">${ls.map(x=>c(x.id,x.name,`<i class="dot" style="background:${E(x.c)};box-shadow:0 0 0 2px #fff"></i>`)).join('')}${loose?c('','Bez listy',I('list')):''}<button data-a="newlist">${I('plus')}Lista</button></div>`,
   `<div style="text-align:right"><select class="s" id="sort" aria-label="Sortowanie">${[['new','Najnowsze'],['due','Według terminu'],['star','Ważne najpierw'],['abc','Alfabetycznie']].map(([k,v])=>`<option value="${k}" ${U.sort===k?'selected':''}>${v}</option>`).join('')}</select></div>${grp||'<p class="empty">Brak otwartych zadań. Dopisz pierwsze na dole.</p>'}${dn.length?`<h2 style="margin-top:12px"><button class="lnk" data-a="fold" aria-expanded="${!U.fold}">${I(U.fold?'right':'down')}Ukończone ${dn.length}</button><span></span>${U.fold?'':'<button class="lnk" data-a="clear">Usuń ukończone</button>'}</h2>${U.fold?'':dn.slice(0,100).map(t=>task(t,w)).join('')}`:''}`]},
  kalendarz:()=>[bar(MO[+U.day.slice(5,7)-1]+' '+U.day.slice(0,4),mv()+ib('plus','Nowe wydarzenie','newev'))+`<div class="seg">${[['month','Miesiąc'],['week','Tydzień'],['day','Dzień'],['plan','Plan']].map(([k,v])=>`<button data-a="cal" data-id="${k}" class="${U.cal===k?'on':''}" aria-pressed="${U.cal===k}">${v}</button>`).join('')}</div>`,
   ({month:vMonth,week:()=>vGrid(7),day:()=>vGrid(1),plan:vPlan})[U.cal]()+`<div class="qs" style="margin-top:20px"><button data-a="opt" data-id="tasks" class="${U.tasks?'on':''}" aria-pressed="${U.tasks}">Zadania z terminem</button></div>`]
@@ -199,7 +200,7 @@ const draw=()=>{if(!ready)return;const[h,v]=V[U.tab](),key=U.tab+U.cal+U.list,m=
   if(key!==seen)m.scrollTop=U.tab==='kalendarz'&&/week|day/.test(U.cal)?(U.day===today()||U.cal==='week'?Math.max(0,hm()*52/60-150):52*7):0;seen=key;
   if(f)[...document.querySelectorAll('[data-a="'+f.a+'"]')].find(b=>b.dataset.id===f.id&&b.dataset.d===f.d&&b.dataset.n===f.n)?.focus({preventScroll:true});
   $('nav').innerHTML=TABS.map(([k,n,i])=>`<button data-a="tab" data-id="${k}" class="${U.tab===k?'on':''}" ${U.tab===k?'aria-current="page"':''}>${I(i)}${n}</button>`).join('');
-  $('quick').hidden=!(U.tab==='zadania'||U.tab==='dzis');$('qi').placeholder=U.tab==='zadania'&&U.list==='plan'?'Dodaj zadanie na dziś':U.tab==='dzis'&&U.day!==today()?'Dodaj zadanie na '+nice(U.day):'Dodaj zadanie'};
+  $('quick').hidden=!(U.tab==='dzis'||U.tab==='zadania'&&$('head').querySelector('.chips'));$('qi').placeholder=U.tab==='dzis'&&U.day!==today()?'Dodaj zadanie na '+nice(U.day):'Dodaj zadanie'};
 
 // ---------- sheets ----------
 let D=null;const dlg=$('dlg');
@@ -212,7 +213,7 @@ const OPEN={
   sheet('Zadanie',`<form id="fm">${fl('Nazwa',`<textarea name="title" id="f-title" rows="2" style="min-height:62px" maxlength="300">${E(t.title)}</textarea>`)}<div class="qs"><button type="button" data-a="dmy" class="${t.my===today()?'on':''}">Mój dzień</button><button type="button" data-a="dstar" class="${t.star?'on':''}">Ważne</button></div>
   <div><h3 style="font-size:16px">Kroki</h3><div id="steps">${steps()}</div><div class="st"><input id="f-new" class="nostep" placeholder="Dodaj krok" enterkeyhint="done" maxlength="300" aria-label="Dodaj krok">${ib('plus','Dodaj krok','sadd','type="button"')}</div></div>
   ${fl('Termin',`<input type="date" name="due" id="f-due" value="${E(t.due||'')}">`)}<div class="qs"><button type="button" data-a="due" data-n="0">Dziś</button><button type="button" data-a="due" data-n="1">Jutro</button><button type="button" data-a="due" data-n="7">Za tydzień</button><button type="button" data-a="due" data-n="">Bez terminu</button></div>
-  <div class="g2">${fl('Powtarzanie',reps(t.rep))}${fl('Lista',sel('list',[['','Zadania'],...lists().map(l=>[l.id,l.name])],t.list||''))}</div>${fl('Notatka',`<textarea name="note" id="f-note" maxlength="5000">${E(t.note||'')}</textarea>`)}
+  <div class="g2">${fl('Powtarzanie',reps(t.rep))}${fl('Lista',sel('list',[['','Bez listy'],...lists().map(l=>[l.id,l.name])],listOf(t)))}</div>${fl('Notatka',`<textarea name="note" id="f-note" maxlength="5000">${E(t.note||'')}</textarea>`)}
   <button type="button" class="del" data-a="tdel">Usuń zadanie</button></form>`)},
  event:(id,x={})=>{const e=id?get(id):{title:'',date:x.d||U.day,t1:x.t||clock(Math.min(23,Math.floor(hm()/60)+1)*60),c:CO[0],rep:''};if(!e)return;const t2=e.t2||clock(Math.min(1439,mins(e.t1||'09:00')+60));D={type:'event',id,occ:x.occ};
   sheet(id?'Wydarzenie':'Nowe wydarzenie',`<form id="fm">${fl('Tytuł',`<input name="title" id="f-title" value="${E(e.title)}" maxlength="200" required>`)}<label class="sw">Cały dzień<input type="checkbox" name="all" id="f-all" ${e.all?'checked':''}></label>
@@ -345,7 +346,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
 document.addEventListener('change',e=>{if(e.target.id==='sort'){U.sort=e.target.value;keep();draw()}});
 $('qb').innerHTML=I('plus');
 $('qf').addEventListener('submit',e=>{e.preventDefault();const i=$('qi'),title=i.value.trim();if(!title||!ready)return;const z=U.tab==='zadania',l=U.list,T=today();
-  make({k:'task',title,list:z&&!(l in pick)?l:'',my:z?(l==='my'?T:''):U.day===T?T:'',star:z&&l==='star',due:z?(l==='plan'?T:''):U.day!==T?U.day:'',rep:'',note:'',steps:[],done:false,at:Date.now()});i.value='';draw()});
+  make({k:'task',title,list:z?l:'',my:!z&&U.day===T?T:'',star:false,due:!z&&U.day!==T?U.day:'',rep:'',note:'',steps:[],done:false,at:Date.now()});i.value='';draw()});
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(V[h]&&h!==U.tab){U.tab=h;draw()}});if(V[location.hash.slice(1)])U.tab=location.hash.slice(1);
 let last=today();setInterval(()=>{const t=today();if(t!==last){if(U.day===last)U.day=t;last=t}if(!dlg.open)draw();daily()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){const t=today();if(t!==last){if(U.day===last)U.day=t;last=t}draw()}else saveTask()});
@@ -372,7 +373,7 @@ const before=()=>{const m=new Map(srv),d=new Date;keepVersion(today()+' '+p2(d.g
 const seeOld=async()=>{const box=$('olds');box.textContent='Szukam…';try{C.vs=await versions();box.innerHTML=C.vs.map((v,i)=>`<button type="button" class="ev" data-a="oldback" data-n="${i}"><span>${E(nice(v.v.slice(0,10))+(v.v.length>10?', '+v.v.slice(11,16):''))}<small>Wpisy: ${+v.n}. Stuknij, żeby przywrócić.</small></span></button>`).join('')||'<p class="meta">Nie ma jeszcze wcześniejszych wersji.</p>'}catch{box.textContent='Nie udało się ich wczytać. Spróbuj ponownie.'}};
 const oldBack=n=>{let m;try{m=clean(JSON.parse(C.vs[n].t))}catch{return toast('Tej wersji nie da się odczytać.')}before();const was=srv;srv=m;save();shut();toast('Przywrócono wcześniejszą wersję',()=>{srv=was;save()})};
 // The backup is a page that reads without this app, with the data inside for loading it back.
-const page=()=>{const li=a=>'<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>',dt=x=>E(x||''),ev=of('event').sort((a,b)=>a.date.localeCompare(b.date)),ls=[{id:'',name:'Zadania'},...lists()],ts=of('task'),lost=ts.filter(t=>t.list&&!get(t.list));
+const page=()=>{const li=a=>'<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>',dt=x=>E(x||''),ev=of('event').sort((a,b)=>a.date.localeCompare(b.date)),ls=[...lists(),{id:'',name:'Bez listy'}],ts=of('task'),lost=ts.filter(t=>t.list&&!get(t.list));
   return`<!DOCTYPE html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Kopia planera ${today()}</title><style>body{font:17px/1.5 system-ui;margin:20px;max-width:700px}li{margin:6px 0}small{color:#555}</style><h1>Kopia planera, ${today()}</h1><p>Ten plik możesz czytać bez aplikacji. Żeby wczytać go z powrotem: planer, trzy kropki, Importuj.</p><h2>Nawyki</h2>${li(habits().map(h=>`<b>${E(h.name)}</b><br><small>Seria: ${streak(h)}. Zrobione: ${Object.keys(h.marks||{}).filter(k=>h.marks[k]==='d').sort().join(', ')||'brak'}. Skip: ${Object.keys(h.marks||{}).filter(k=>h.marks[k]==='s').sort().join(', ')||'brak'}</small>`))}${ls.map(l=>{const a=ts.filter(t=>(t.list||'')===l.id).concat(l.id?[]:lost);return a.length?`<h2>${E(l.name)}</h2>`+li(a.map(t=>`${t.done?'✓ ':''}${E(t.title)}<small>${t.due?' do '+dt(t.due):''}${t.rep?', '+REP[t.rep].toLowerCase():''}${t.note?'<br>'+E(t.note):''}</small>${t.steps?.length?li(t.steps.map(x=>(x.d?'✓ ':'')+E(x.t))):''}`)):''}).join('')}<h2>Kalendarz</h2>${li(ev.map(e=>`<b>${dt(e.date)}${e.end&&e.end!==e.date?' do '+dt(e.end):''}${e.all?'':' '+dt(e.t1)+'–'+dt(e.t2)}</b> ${E(e.title)}<small>${e.rep?', '+REP[e.rep].toLowerCase():''}${e.place?', '+E(e.place):''}${e.note?'<br>'+E(e.note):''}</small>`))}<script type="application/json" id="planer">${JSON.stringify(Object.fromEntries(srv)).replace(/</g,'\\u003c')}<\/script></html>`};
 const stamp=x=>{Object.assign(C,x);try{if(x.kopia)localStorage.setItem('planer-kopia',x.kopia);if(x.later)localStorage.setItem('planer-pozniej',x.later)}catch{}if($('last')&&x.kopia)$('last').textContent='Ostatnia kopia: Dziś';draw()};
 const saveFile=async()=>{const name='planer-kopia-'+today()+'.html',f=new File([page()],name,{type:'text/html'});
