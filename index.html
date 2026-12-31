@@ -138,6 +138,9 @@ main.wt{overflow:hidden;display:flex;flex-direction:column}main.wt>#view{flex:1;
 .wy :is(th,td) button{width:100%;min-height:calc(var(--tr) - 1px);padding:0 9px;text-align:right;font-weight:inherit}.wy th:first-child button{text-align:left;color:var(--green);font-weight:700}.wy .w-pd{padding:0 9px}
 .wy td small{display:block;font-size:calc(11.5px*var(--z));line-height:1.2;font-weight:500;color:var(--dim)}.wy .w-zero{color:var(--dim)}.wy .w-pc{font-weight:700}.wy td.w-over{background:var(--over);color:#fff;font-weight:700}.wy td.w-over small{color:inherit}.wy .w-gl{border-left:1.5px solid var(--dim)}
 .wy .w-sum :is(th,td){position:sticky;bottom:0;z-index:2;font-weight:700;border-top:1.5px solid var(--dim);background:var(--soft)}.wy .w-sum th:first-child{z-index:3}.wy .w-sum td.w-over{background:var(--over)}
+.wy .w-res{font-weight:700}.wy .w-plus{color:var(--green)}
+.w-fit .w-n{font-size:min(calc(15px*var(--z)),9.4cqi)}.w-three{grid-template-columns:repeat(3,1fr)!important}
+.w-bil{overflow-x:auto;border:max(var(--bw),1px) solid var(--line);border-radius:var(--ri);background:var(--card);margin-bottom:var(--sg)}[data-bor=strong] .w-bil{border-color:var(--dim)}.w-bil :is(th,td){position:static!important}.w-bil :is(th,td):last-child{border-right:0}.w-bil tbody tr:last-child>*{border-bottom:0}.w-bil thead th{padding:0 9px}.w-bil .w-cur th button{color:var(--ink)}.w-bil .w-cur>:not(.w-over){background:var(--soft)}
 .w-cap{flex:none;font-size:calc(13px*var(--z));color:var(--dim);padding:8px 4px 0}
 #wdlg{height:calc(100dvh + var(--gap,0px) - env(safe-area-inset-top,0px) - 14px);max-height:none;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}@media(min-width:620px){#wdlg{height:auto;max-height:92dvh}}
 #wdlg .dh p{color:var(--dim);font-size:calc(14px*var(--z))}#wdlg .dh>div{flex:1;overflow-wrap:anywhere}
@@ -202,15 +205,15 @@ const isKey=k=>/^\d{4}-(0[1-9]|1[0-2])$/.test(k);
 
 const other=()=>({id:uid(),name:'Inne',icon:'',desc:true,limits:[],hidden:false});
 function fresh(){
-  return {v:1,rev:3,cur:'zł',cats:[...START.map(name=>({id:uid(),name,icon:'',desc:false,limits:[],hidden:false})),other()],
-    months:{[nowKey()]:{inc:[],exp:{}}},total:[],sav:[],debt:[],startedAt:today(),backupAt:null,moved:false};
+  return {v:1,rev:4,cur:'zł',cats:[...START.map(name=>({id:uid(),name,icon:'',desc:false,limits:[],hidden:false})),other()],
+    months:{[nowKey()]:{inc:[],exp:{}}},total:[],sav:[],debt:[],bal:{sav:[],lk:[],oth:[]},startedAt:today(),backupAt:null,moved:false};
 }
 function clean(d){
   if(!d||typeof d!=='object'||d.v!==1||!Array.isArray(d.cats)||!d.months||typeof d.months!=='object')throw new Error('format');
   const day=x=>/^\d{4}-\d\d-\d\d$/.test(x)?x:null;
-  const ent=(a,plus)=>(Array.isArray(a)?a:[]).filter(e=>e&&Number.isSafeInteger(e.a)&&(!plus||e.a>0)).map(e=>({id:String(e.id||uid()),a:e.a,n:String(e.n||'').slice(0,80),d:day(e.d),m:isKey(e.m)?e.m:day(e.d)?e.d.slice(0,7):null,...(e.s?{s:true}:{})}));
+  const ent=(a,plus)=>(Array.isArray(a)?a:[]).filter(e=>e&&Number.isSafeInteger(e.a)&&(!plus||e.a>0)).map(e=>({id:String(e.id||uid()),a:e.a,n:String(e.n||'').slice(0,80),d:day(e.d),m:isKey(e.m)?e.m:day(e.d)?e.d.slice(0,7):null,...(e.s?{s:true}:{}),...(e.p?{p:true}:{})}));
   const lim=a=>(Array.isArray(a)?a:[]).filter(l=>l&&isKey(l.from)&&(l.v===null||Number.isSafeInteger(l.v))).map(l=>({from:l.from,v:l.v})).sort((x,y)=>x.from<y.from?-1:1);
-  const o={v:1,rev:3,cur:String(d.cur||'zł').slice(0,4),cats:[],months:{},total:lim(d.total),sav:ent(d.sav),debt:ent(d.debt),startedAt:day(d.startedAt)||today(),backupAt:day(d.backupAt),moved:!!d.moved};
+  const o={v:1,rev:4,cur:String(d.cur||'zł').slice(0,4),cats:[],months:{},total:lim(d.total),sav:ent(d.sav),debt:ent(d.debt),bal:{sav:[],lk:[],oth:[]},startedAt:day(d.startedAt)||today(),backupAt:day(d.backupAt),moved:!!d.moved};
   for(const c of d.cats)if(c&&c.id&&c.name)o.cats.push({id:String(c.id),name:String(c.name).slice(0,40),icon:ICONS.includes(c.icon)?c.icon:'',desc:!!c.desc,limits:lim(c.limits),hidden:!!c.hidden});
   if(!(d.rev>=3)){const x=o.cats.find(c=>c.name.trim().toLowerCase()==='inne');if(x)x.desc=true;else o.cats.push(other())}
   const ids=new Set(o.cats.map(c=>c.id));
@@ -220,16 +223,28 @@ function clean(d){
     o.months[k]={inc:ent(m.inc,true),exp:e};
   }
   if(!Object.keys(o.months).length)o.months[nowKey()]={inc:[],exp:{}};
+  if(d.rev>=4)for(const id in o.bal)o.bal[id]=lim(d.bal&&d.bal[id]).filter(l=>l.v!==null);else fromOld(o);
   return o;
+}
+/* Do wersji 3 oszczędności i dług liczyły się same. Ich stany z każdego miesiąca zostają jako wpisane ręcznie, cały dług jako „Pozostałe długi”.
+   Stare wpisy (sav, debt) zostają w danych, ale nic już z nich nie jest liczone. */
+function fromOld(o){
+  const at=(l,k)=>sum(l.filter(e=>!e.m||e.m<=k)),put=(l,k,v)=>{if(v!==(limitAt(l,k)||0))setLimit(l,k,v)};let run=0;
+  for(const k of [...new Set([...Object.keys(o.months),...[...o.sav,...o.debt].map(e=>e.m).filter(Boolean)])].sort()){
+    const m=o.months[k],i=m?sum(m.inc):0;
+    if(m&&(i>0||k<nowKey()))run+=i-Object.values(m.exp).reduce((n,l)=>n+sum(l),0);
+    const net=run+at(o.sav,k)+at(o.debt.filter(e=>e.s),k);
+    put(o.bal.sav,k,Math.max(0,net));put(o.bal.oth,k,Math.max(0,at(o.debt,k))+Math.max(0,-net));
+  }
 }
 /* Stan jest wczytywany z danych planera przy każdym rysowaniu, chyba że otwarty jest arkusz. */
 let S=fresh(),last=null,month=nowKey(),cur=month,seen=new Map(),first=true;
-const used=s=>s.sav.length+s.debt.length+Object.values(s.months).reduce((n,m)=>n+m.inc.length+Object.values(m.exp).reduce((a,l)=>a+l.length,0),0);
+const used=s=>s.sav.length+s.debt.length+Object.values(s.bal).reduce((n,l)=>n+l.length,0)+Object.values(s.months).reduce((n,m)=>n+m.inc.length+Object.values(m.exp).reduce((a,l)=>a+l.length,0),0);
 const pick=()=>{cur=keys().filter(k=>k<=nowKey()).pop()||keys()[0];first=true};
 function sync(){
   if(dlg.open)return;
   const t=H.read();
-  if(t!==last){try{S=t?clean(JSON.parse(t)):fresh()}catch{S=fresh()}last=t;if(!S.months[cur])pick()}
+  if(t!==last){let old=false;try{const o=t&&JSON.parse(t);S=o?clean(o):fresh();old=!!o&&!(o.rev>=4)}catch{S=fresh()}last=t;if(!S.months[cur])pick();if(old)save()}
   if(t==null)try{ // ta sama przeglądarka: przejmij dane osobnej aplikacji Wydatki
     const raw=localStorage.getItem('wydatki.v1'),o=raw&&JSON.parse(raw),d=o&&clean(o);if(d&&used(d))take(d,o);
   }catch{}
@@ -256,24 +271,10 @@ const ratio=(a,b)=>{const n=2000*a+b,d=2*b,m=((n%d)+d)%d;return (n-m)/d};
 const pct=(inc,exp)=>inc>0?ratio(inc-exp,inc):null;
 const catsFor=ks=>S.cats.filter(c=>!c.hidden||ks.some(k=>(S.months[k].exp[c.id]||[]).length));
 
-/* Oszczędności i dług przechodzą z miesiąca na miesiąc.
-   To, co zostało z miesiąca, powiększa oszczędności. Gdy ich zabraknie, brakująca kwota dolicza się do długu.
-   Trwający miesiąc bez wpisanego przychodu jeszcze się nie liczy. */
-const counted=k=>incomeOf(k)>0||k<nowKey();
-const resultOf=k=>S.months[k]&&counted(k)?incomeOf(k)-spentOf(k):0;
-function wealth(k,before){
-  const inn=e=>!e.m||(before?e.m<k:e.m<=k);
-  let net=sum(S.sav.filter(inn)),deb=0;
-  for(const e of S.debt)if(inn(e)){deb+=e.a;if(e.s)net+=e.a}
-  for(const j of keys())if(before?j<k:j<=k)net+=resultOf(j);
-  return {net,deb,sav:Math.max(0,net),debt:Math.max(0,deb)+Math.max(0,-net)};
-}
-/* Najniższy stan długu od danego miesiąca, bo spłata wpisana wstecz zmienia też późniejsze miesiące. */
-function lowest(list,from=''){
-  let min=Infinity;
-  for(const k of new Set([from,...list.map(e=>e.m||'')]))if(k>=from)min=Math.min(min,sum(list.filter(e=>!e.m||e.m<=k)));
-  return min;
-}
+/* Przychód ma dwa źródła: z pracy i z pożyczki (wpisy z p). Oszczędności i długi to stany wpisane ręcznie: obowiązują od miesiąca wpisu do następnej zmiany. */
+const INC={inc:'Przychód z pracy',loan:'Przychód z pożyczki'},BAL={sav:'Oszczędności',lk:'Lånekassen',oth:'Pozostałe długi'};
+const incList=(k,id)=>S.months[k].inc.filter(e=>!!e.p===(id==='loan')),incFrom=(k,id)=>sum(incList(k,id));
+const balAt=(id,k)=>limitAt(S.bal[id],k)||0;
 function parse(t){
   t=String(t).replace(/[\s\u00A0\u202F]/g,'').replace(/(zł|pln|nok|kr|sek|dkk|chf|kč|€|\$|£)$/i,'');
   if(!/^\d[\d.,]*$/.test(t))return null;
@@ -320,12 +321,13 @@ const $=id=>document.getElementById(id);
 const say=(t,back)=>H.toast(t,back),render=()=>H.draw();
 const nm=c=>(c.icon?c.icon+' ':'')+c.name;
 function cell({id,name,value,sub,extra,limit,over,cls='',click,label,cat}){
+  // bez click to zwykłe pole z sumą
   const isOver=over??(limit!=null&&value>limit);
   const key=cur+'|'+id,now=isOver&&!first&&seen.get(key)===false;
   seen.set(key,isOver);
   const p=limit>0&&!isOver?Math.max(0,Math.min(100,value/limit*100)):0;
   const m=num(value);
-  return h('button',{class:`cell ${cls}${cat&&limit==null&&!extra?' solo':''}${isOver?' over':''}${now?' now':''}`,style:{'--p':p},onclick:click,'aria-label':label,'data-cell':id,'data-id':cat&&id},
+  return h(click?'button':'div',{class:`cell ${cls}${cat&&limit==null&&!extra?' solo':''}${isOver?' over':''}${now?' now':''}`,style:{'--p':p},onclick:click,'aria-label':label,'data-cell':id,'data-id':cat&&id},
     h('span',{class:'n'},name),h('span',{class:'v',style:{'--n':m.length+S.cur.length*.65+.4}},m,h('small',{},NB+S.cur)),h('span',{class:'s'+(cat&&limit==null?' nolim':'')},sub),extra&&h('span',{class:'s one'},extra));
 }
 const limSub=(v,l)=>l==null?'bez limitu':v>l?`${money(v-l)} ponad limit`:`z ${money(l)}`;
@@ -341,8 +343,9 @@ function mount(box,tab){
 }
 function viewMonth(){
   const ks=keys(),i=ks.indexOf(cur),inc=incomeOf(cur),exp=spentOf(cur),left=inc-exp,p=pct(inc,exp),tl=limitAt(S.total,cur);
-  const cats=catsFor([cur]),nk=nowKey(),w=wealth(cur),pw=wealth(cur,true);
-  const ch=d=>d?`${sgn(d)} w tym miesiącu`:'bez zmian w tym miesiącu',colsN=+H.look().cols;
+  const cats=catsFor([cur]),nk=nowKey(),yr=ks.filter(k=>my(k)===my(cur)),colsN=+H.look().cols;
+  const src=id=>{const n=incList(cur,id).length;return cell({id,cls:'fit',name:INC[id],value:incFrom(cur,id),sub:n?`${n} ${plural(n,'wpis','wpisy','wpisów')}`:'stuknij i dodaj',click:()=>sheetEntries(id)})};
+  const bal=(id,cls)=>{const l=S.bal[id].filter(x=>x.from<=cur).pop();return cell({id,cls,name:BAL[id],value:l?l.v:0,sub:l?`stan z: ${MN[mi(l.from)].toLowerCase()}${my(l.from)===my(cur)?'':' '+my(l.from)}`:'stuknij i wpisz',click:()=>sheetBal(id)})};
   return [
     H.read()==null&&h('div',{class:'note'},h('h2',{},'Masz już dane w osobnej aplikacji Wydatki?'),h('p',{},'Otwórz ją, wejdź w Ustawienia i stuknij „Zapisz kopię”. Potem wczytaj ten plik tutaj.'),h('button',{class:'btn',onclick:choose},'Wczytaj kopię Wydatków')),
     !S.months[nk]&&nk>ks[ks.length-1]&&h('div',{class:'note'},h('h2',{},`Zaczął się nowy miesiąc: ${MN[mi(nk)].toLowerCase()} ${my(nk)}`),
@@ -350,9 +353,10 @@ function viewMonth(){
     h('section',{class:'grid','aria-label':'Podsumowanie'},
       h('div',{class:`cell wide saved${left<0&&inc?' over':''}`,'data-cell':'saved'},
         h('div',{},h('div',{class:'n'},'Zaoszczędzone'),p===null?h('div',{class:'big none'},'Wpisz przychód'):h('div',{class:'big',style:{'--n':perc(p).length}},perc(p))),
-        h('div',{class:'amt',style:{'--n':money(left).length}},money(left),h('span',{},!inc?'przychód minus wydatki':left<0?'na minusie':'zostało z przychodu'))),
-      cell({id:'inc',name:'Przychód',value:inc,sub:inc?`${S.months[cur].inc.length} ${plural(S.months[cur].inc.length,'wpis','wpisy','wpisów')}`:'stuknij i dodaj',click:()=>sheetEntries('inc')}),
-      cell({id:'total',name:'Suma wydatków',value:exp,limit:tl,sub:limSub(exp,tl),click:sheetTotal})),
+        h('div',{class:'amt',style:{'--n':sgn(left).length}},sgn(left),h('span',{},!inc&&!exp?'przychód minus wydatki':left<0?'na minusie':left?'na plusie':'na zero'))),
+      src('inc'),src('loan'),
+      cell({id:'all',cls:'fit',name:'Razem przychód',value:inc,sub:'praca + pożyczka'}),
+      cell({id:'total',cls:'fit',name:'Suma wydatków',value:exp,limit:tl,sub:limSub(exp,tl),click:sheetTotal})),
     h('div',{class:'bar'},h('h2',{},'Kategorie'),h('button',{class:'!lnk',onclick:sheetCats},'Edytuj kategorie')),
     dragSort(h('section',{class:'grid cats','aria-label':'Kategorie wydatków'},
       cats.map(c=>{const v=spentIn(cur,c.id),l=limitAt(c.limits,cur),notes=c.desc?(S.months[cur].exp[c.id]||[]).map(e=>e.n).filter(Boolean).reverse().slice(0,3).join(', '):'';
@@ -360,12 +364,17 @@ function viewMonth(){
       h('button',{class:`cell add${cats.length%colsN?'':' wide'}`,onclick:sheetNewCat},'+ Dodaj kategorię')),
       '.w-cell[data-id]',{hold:350,scroller:H.main,done:ids=>{reorder(ids);first=true;render();say('Zmieniono kolejność')}}),
     cats.length>1&&!S.moved&&h('p',{class:'tip'},'Przytrzymaj komórkę i przeciągnij, żeby zmienić jej miejsce.'),
-    h('div',{class:'bar'},h('h2',{},'Razem do tego miesiąca')),
-    h('section',{class:'grid','aria-label':'Oszczędności i dług'},
-      cell({id:'sav',name:'Oszczędności',value:w.sav,over:false,sub:ch(w.sav-pw.sav),click:()=>sheetWallet('sav')}),
-      cell({id:'debt',name:'Dług',value:w.debt,over:false,sub:ch(w.debt-pw.debt),click:()=>sheetWallet('debt')}))
+    h('div',{class:'bar'},h('h2',{},'Plus czy minus'),h('button',{class:'!lnk',onclick:()=>H.go('tabela')},'Cała tabela')),
+    h('div',{class:'bil'},h('table',{},h('thead',{},h('tr',{},[my(cur),'Przychód','Wydatki','Plus / minus'].map(t=>h('th',{scope:'col'},t)))),
+      h('tbody',{},yr.map(k=>h('tr',{class:k===cur?'cur':''},h('th',{scope:'row'},h('button',{'aria-label':`Otwórz ${mName(k)}`,onclick:()=>{cur=k;first=true;render()}},MS[mi(k)])),
+        h('td',{class:'pd'},num(incomeOf(k))),h('td',{class:'pd'},num(spentOf(k))),resTd(incomeOf(k)-spentOf(k),'b|'+k))),
+        yr.length>1&&h('tr',{class:'sum'},h('th',{scope:'row',class:'pd'},'Razem'),...[incomeOf,spentOf].map(f=>h('td',{class:'pd'},num(yr.reduce((s,k)=>s+f(k),0)))),resTd(yr.reduce((s,k)=>s+incomeOf(k)-spentOf(k),0),'b|sum'))))),
+    h('div',{class:'bar'},h('h2',{},'Oszczędności i długi')),
+    h('section',{class:'grid','aria-label':'Oszczędności i długi'},bal('sav','wide'),bal('lk'),bal('oth'))
   ];
 }
+/* Wynik: zielony plus, czerwony minus */
+const resTd=(v,t)=>h('td',{class:'pd res'+(v<0?' over':v?' plus':' zero'),'data-t':t},(v>0?'+':'')+num(v));
 function showCur(){
   const w=document.querySelector('.w-tw'),t=w&&w.querySelector('[data-cur]');
   if(t)w.scrollTop=Math.max(0,t.offsetTop-w.clientHeight/2);
@@ -373,33 +382,31 @@ function showCur(){
 function viewTable(){
   const ks=keys(),cats=catsFor(ks),tot=f=>ks.reduce((s,k)=>s+f(k),0);
   const part=(v,inc)=>v&&inc>0?h('small',{},perc(ratio(v,inc))):null;
-  const open=(k,id)=>()=>{cur=k;first=true;id==='total'?sheetTotal():id==='sav'||id==='debt'?sheetWallet(id):sheetEntries(id)};
+  const open=(k,id)=>()=>{cur=k;first=true;id==='total'?sheetTotal():BAL[id]?sheetBal(id):sheetEntries(id)};
   const td=(k,id,v,{l=null,over=l!=null&&v>l,p=false,gl=false}={})=>h('td',{class:`${over?'over ':''}${v?'':'zero '}${gl?'gl':''}`,'data-t':k+'|'+id},
     h('button',{onclick:open(k,id),'aria-label':`${mName(k)}: ${money(v)}${over?', ponad limit':''}`},num(v),p&&part(v,incomeOf(k))));
-  const si=tot(incomeOf),se=tot(spentOf),last=wealth(ks[ks.length-1]);
+  const si=tot(incomeOf),se=tot(spentOf),end=ks[ks.length-1],bs=Object.keys(BAL),src=Object.keys(INC);
   const used=ks.filter(k=>S.months[k].inc.length||Object.keys(S.months[k].exp).length).length||1,av=v=>num(Math.round(v/used));
-  const rest=k=>incomeOf(k)-spentOf(k);
   return [
     h('div',{class:'tw',tabindex:'0',role:'region','aria-label':'Tabela wszystkich miesięcy'},h('table',{},
-      h('thead',{},h('tr',{},h('th',{scope:'col',class:'pd'},S.cur),['% oszczędn.','Przychód','Wydatki','Zostało','Oszczędności','Dług'].map((t,i)=>h('th',{scope:'col',class:'pd'+(i===4?' gl':'')},t)),
+      h('thead',{},h('tr',{},h('th',{scope:'col',class:'pd'},S.cur),['Plus / minus','% oszczędn.','Z pracy','Z pożyczki','Razem przychód','Wydatki',...Object.values(BAL)].map((t,i)=>h('th',{scope:'col',class:'pd'+(i===6?' gl':'')},t)),
         cats.map((c,i)=>h('th',{scope:'col',class:i?'':'gl'},h('button',{'aria-label':`Edytuj kategorię ${c.name}`,onclick:()=>sheetCat(c.id)},nm(c)))))),
       h('tbody',{},
-        ks.map(k=>{const w=wealth(k),i=incomeOf(k),e=spentOf(k),bad=i>0&&e>i;return h('tr',{'data-cur':k===cur},
+        ks.map(k=>{const i=incomeOf(k),e=spentOf(k),bad=i>0&&e>i;return h('tr',{'data-cur':k===cur},
           h('th',{scope:'row'},h('button',{'aria-label':`Otwórz ${mName(k)}`,onclick:()=>{cur=k;first=true;H.go('wydatki')}},`${MS[mi(k)]} ${my(k)}`)),
-          h('td',{class:'pd pc'+(bad?' over':''),'data-t':k+'|pct'},perc(pct(i,e))),
-          td(k,'inc',i),td(k,'total',e,{l:limitAt(S.total,k),p:true}),
-          h('td',{class:'pd'+(bad?' over':'')},num(rest(k))),
-          td(k,'sav',w.sav,{gl:true}),td(k,'debt',w.debt),
+          resTd(i-e,k+'|rest'),h('td',{class:'pd pc'+(bad?' over':''),'data-t':k+'|pct'},perc(pct(i,e))),
+          src.map(id=>td(k,id,incFrom(k,id))),h('td',{class:'pd'+(i?'':' zero'),'data-t':k+'|all'},num(i)),td(k,'total',e,{l:limitAt(S.total,k),p:true}),
+          bs.map((id,j)=>td(k,id,balAt(id,k),{gl:!j})),
           cats.map((c,j)=>td(k,c.id,spentIn(k,c.id),{l:limitAt(c.limits,k),p:true,gl:!j})))}),
-        h('tr',{class:'sum'},h('th',{scope:'row',class:'pd'},'Razem'),h('td',{class:'pd'+(si&&se>si?' over':''),'data-t':'sum|pct'},perc(pct(si,se))),
-          h('td',{class:'pd'},num(si)),h('td',{class:'pd'},num(se),part(se,si)),h('td',{class:'pd'+(si&&se>si?' over':'')},num(si-se)),
-          h('td',{class:'pd gl'},num(last.sav)),h('td',{class:'pd'},num(last.debt)),
+        h('tr',{class:'sum'},h('th',{scope:'row',class:'pd'},'Razem'),resTd(si-se,'sum|rest'),h('td',{class:'pd'+(si&&se>si?' over':''),'data-t':'sum|pct'},perc(pct(si,se))),
+          src.map(id=>h('td',{class:'pd','data-t':'sum|'+id},num(tot(k=>incFrom(k,id))))),h('td',{class:'pd','data-t':'sum|all'},num(si)),h('td',{class:'pd','data-t':'sum|total'},num(se),part(se,si)),
+          bs.map((id,j)=>h('td',{class:'pd'+(j?'':' gl'),'data-t':'sum|'+id},num(balAt(id,end)))),
           cats.map((c,j)=>{const v=tot(k=>spentIn(k,c.id));return h('td',{class:'pd'+(j?'':' gl'),'data-t':'sum|'+c.id},num(v),part(v,si))})),
-        h('tr',{},h('th',{scope:'row',class:'pd'},'Średnio'),h('td',{class:'pd'}),h('td',{class:'pd'},av(si)),h('td',{class:'pd'},av(se)),h('td',{class:'pd'},av(si-se)),h('td',{class:'gl'}),h('td',{}),
+        h('tr',{},h('th',{scope:'row',class:'pd'},'Średnio'),h('td',{class:'pd'},av(si-se)),h('td',{}),src.map(id=>h('td',{class:'pd'},av(tot(k=>incFrom(k,id))))),h('td',{class:'pd'},av(si)),h('td',{class:'pd'},av(se)),bs.map((x,j)=>h('td',{class:j?'':'gl'})),
           cats.map((c,j)=>h('td',{class:'pd'+(j?'':' gl')},av(tot(k=>spentIn(k,c.id)))))),
-        h('tr',{},h('th',{scope:'row',class:'pd'},'% wydatków'),h('td',{}),h('td',{}),h('td',{class:'pd'},se?'100%':'–'),h('td',{}),h('td',{class:'gl'}),h('td',{}),
+        h('tr',{},h('th',{scope:'row',class:'pd'},'% wydatków'),[1,2,3,4,5].map(()=>h('td',{})),h('td',{class:'pd'},se?'100%':'–'),bs.map((x,j)=>h('td',{class:j?'':'gl'})),
           cats.map((c,j)=>h('td',{class:'pd'+(j?'':' gl')},se?perc(ratio(tot(k=>spentIn(k,c.id)),se)):'–')))))),
-    h('p',{class:'cap'},'Przesuń w bok, żeby zobaczyć kategorie. Mały procent pod kwotą to część przychodu.')
+    h('p',{class:'cap'},'Przesuń w bok, żeby zobaczyć długi i kategorie. Mały procent pod kwotą to część przychodu.')
   ];
 }
 const dayLong=d=>`${+d.slice(8)} ${MG[+d.slice(5,7)-1]} ${d.slice(0,4)}`;
@@ -443,15 +450,15 @@ function entryList(list,editing,onpick,signed){
 }
 
 function sheetEntries(id,editing=null,focus=!editing){
-  const k=cur,inc=id==='inc',cat=S.cats.find(c=>c.id===id),m=S.months[k];
+  const k=cur,inc=!!INC[id],loan=id==='loan',cat=S.cats.find(c=>c.id===id),m=S.months[k];
   if(!inc&&!cat)return closeSheet();
-  const list=inc?m.inc:(m.exp[id]||[]),total=sum(list),lim=inc?null:limitAt(cat.limits,k),ed=list.find(e=>e.id===editing);
-  const put=l=>{if(inc)m.inc=l;else if(l.length)m.exp[id]=l;else delete m.exp[id];save()};
+  const list=inc?incList(k,id):(m.exp[id]||[]),total=sum(list),lim=inc?null:limitAt(cat.limits,k),ed=list.find(e=>e.id===editing);
+  const put=l=>{if(inc)m.inc=[...m.inc.filter(e=>!!e.p!==loan),...l];else if(l.length)m.exp[id]=l;else delete m.exp[id];save()};
   const f=form(f=>{
       const a=parse(f.elements.a.value);if(!a)return fail(f,BAD);
       const n=f.elements.n.value.trim().slice(0,80);
       if(ed)put(list.map(e=>e.id===ed.id?{...e,a,n}:e));
-      else put([...list,{id:uid(),a,n,d:nowKey()===k?today():null,m:k}]);
+      else put([...list,{id:uid(),a,n,d:nowKey()===k?today():null,m:k,...(loan?{p:true}:{})}]);
       sheetEntries(id,null,!ed);
     },
     cat&&cat.desc&&field('Co to było?',{name:'n',maxlength:80,placeholder:'np. naprawa roweru',value:ed?ed.n:''}),
@@ -460,8 +467,9 @@ function sheetEntries(id,editing=null,focus=!editing){
     h('button',{class:'btn main',type:'submit'},ed?'Zapisz zmianę':inc?'Dodaj przychód':'Dodaj wydatek'),
     ed&&h('div',{class:'row',style:{'margin-top':'10px'}},
       h('button',{class:'btn',type:'button',onclick:()=>sheetEntries(id,null,false)},'Anuluj'),
-      h('button',{class:'btn del',type:'button',onclick:()=>{put(list.filter(e=>e.id!==ed.id));sheetEntries(id,null,false);say('Usunięto wpis')}},'Usuń wpis')));
-  openSheet(inc?'Przychód':nm(cat),mName(k),
+      h('button',{class:'btn del',type:'button',onclick:()=>{put(list.filter(e=>e.id!==ed.id));sheetEntries(id,null,false);say('Usunięto wpis')}},'Usuń wpis')),
+    ed&&inc&&h('button',{class:'btn',type:'button',style:{'margin-top':'10px'},onclick:()=>{const to=loan?'inc':'loan';m.inc=m.inc.map(e=>{if(e.id!==ed.id)return e;const{p,...x}=e;return loan?x:{...x,p:true}});save();sheetEntries(id,null,false);say('Przeniesiono: '+INC[to])}},loan?'To przychód z pracy':'To przychód z pożyczki'));
+  openSheet(inc?INC[id]:nm(cat),mName(k),
     h('div',{class:'sec'},
       h('p',{class:'stat'+(lim!=null&&total>lim?' bad':'')},inc?`Razem ${money(total)}`:lim==null?`Wydane ${money(total)}`:total>lim?`Wydane ${money(total)}, czyli ${money(total-lim)} ponad limit`:`Wydane ${money(total)} z ${money(lim)}`),f),
     list.length>0&&h('div',{class:'sec'},h('h3',{},'Wpisy'),entryList(list,editing,e=>sheetEntries(id,e,true))),
@@ -608,7 +616,7 @@ function removeCat(c){
   if(!n)return confirmSheet(`Usunąć kategorię „${c.name}”?`,'Nie ma w niej żadnych wydatków.','Usuń kategorię',kill);
   openSheet(`Usunąć kategorię „${c.name}”?`,null,h('div',{class:'sec'},
     h('p',{class:'stat'},`Jest w niej ${n} ${plural(n,'wydatek','wydatki','wydatków')}.`),
-    h('p',{class:'hint'},'Ukryta kategoria znika z nowych miesięcy, a jej wydatki dalej się liczą. Usunięcie kasuje wydatki i zmienia sumy, także oszczędności i dług.'),
+    h('p',{class:'hint'},'Ukryta kategoria znika z nowych miesięcy, a jej wydatki dalej się liczą. Usunięcie kasuje wydatki i zmienia sumy.'),
     h('button',{class:'btn main',onclick:()=>{c.hidden=true;save();closeSheet();say(`Ukryto: ${c.name}`)}},'Ukryj, zachowaj historię'),
     h('button',{class:'btn del',onclick:kill},`Usuń razem z ${n===1?'wydatkiem':'wydatkami'}`),
     h('button',{class:'btn',onclick:()=>sheetCat(c.id)},'Anuluj')));
@@ -616,43 +624,24 @@ function removeCat(c){
 function confirmSheet(t,p,yes,on){
   openSheet(t,null,h('div',{class:'sec'},h('p',{class:'hint',style:{'font-size':'16px'}},p),h('button',{class:'btn del',onclick:()=>{on();closeSheet()}},yes),h('button',{class:'btn',onclick:closeSheet},'Anuluj')));
 }
-const OVERPAID='Spłaty byłyby większe niż dług. Najpierw popraw lub usuń spłaty.';
-const tooLow=next=>{const m=lowest(next);return m<0&&m<lowest(S.debt)};
-function sheetWallet(w,editing=null){
-  const sav=w==='sav',k=cur,list=S[w],now=wealth(k),pre=wealth(k,true),ed=list.find(e=>e.id===editing),total=sav?now.sav:now.debt;
-  const names=sav?['Dodaj','Odejmij']:['Nowy dług','Spłata'],minus=ed?ed.a<0:(!sav&&now.deb>0);
-  const mine=list.filter(e=>e.m===k),plus=sum(mine.filter(e=>e.a>0)),less=sum(mine.filter(e=>e.a<0));
-  const f=form(f=>{
-      const a=parse(f.elements.a.value);if(!a)return fail(f,BAD);
-      const neg=f.elements.t.value==='-',v=neg?-a:a,at=ed?ed.m||'':k,rest=list.filter(x=>x!==ed);
-      const room=sav?wealth(at||k).net-(ed?ed.a:0):lowest(rest,at);
-      if(neg&&room+v<0)return fail(f,sav?`Masz odłożone tylko ${money(Math.max(0,room))}.`:`Do spłaty jest tylko ${money(Math.max(0,room))}.`);
-      const e={id:ed?ed.id:uid(),a:v,n:f.elements.n.value.trim().slice(0,80),d:ed?ed.d:nowKey()===k?today():null,m:ed?ed.m:k};
-      if(!sav&&neg&&f.elements.s.checked)e.s=true;
-      const next=ed?list.map(x=>x.id===ed.id?e:x):[...list,e];
-      if(!sav&&tooLow(next))return fail(f,OVERPAID);
-      S[w]=next;
-      save();sheetWallet(w);say('Zapisano');
-    },
-    h('div',{class:'opts seg',role:'radiogroup','aria-label':'Rodzaj'},[['+',names[0]],['-',names[1]]].map(([v,l])=>h('label',{},h('input',{type:'radio',name:'t',value:v,checked:(v==='-')===minus}),h('span',{},l)))),
-    amountField('Kwota',ed&&asInput(Math.abs(ed.a))),h('p',{class:'err',role:'alert'}),
-    field('Opis (możesz pominąć)',{name:'n',maxlength:80,value:ed?ed.n:''}),
-    !sav&&h('label',{class:'check minus'},h('input',{type:'checkbox',name:'s',checked:ed?!!ed.s:true}),h('span',{},'Odejmij spłatę od oszczędności')),
-    h('button',{class:'btn main',type:'submit'},ed?'Zapisz zmianę':'Zapisz'),
-    ed&&h('div',{class:'row',style:{'margin-top':'10px'}},h('button',{class:'btn',type:'button',onclick:()=>sheetWallet(w)},'Anuluj'),
-      h('button',{class:'btn del',type:'button',onclick:()=>{const next=list.filter(e=>e.id!==ed.id);if(!sav&&tooLow(next))return fail(f,OVERPAID);S[w]=next;save();sheetWallet(w);say('Usunięto wpis')}},'Usuń wpis')));
-  const li=(t,v)=>h('li',{},h('div',{class:'li'},h('span',{class:'t'},t),h('b',{},sgn(v))));
-  const paid=sum(S.debt.filter(e=>e.s&&e.m===k)),lack=Math.max(0,-now.net)-Math.max(0,-pre.net);
-  const lines=sav?[li('Z poprzednich miesięcy',pre.net),counted(k)&&li(resultOf(k)<0?'Zabrakło w tym miesiącu':'Zostało z tego miesiąca',resultOf(k)),plus?li('Dodane ręcznie',plus):null,less?li('Odjęte ręcznie',less):null,paid?li('Spłata długu',paid):null]
-    :[li('Z poprzednich miesięcy',pre.debt),plus?li('Nowy dług',plus):null,less?li('Spłacone',less):null,lack?li(lack>0?'Wydane ponad przychód i oszczędności':'Pokryte z tego miesiąca',lack):null];
-  openSheet(sav?'Oszczędności':'Dług',`Stan na ${mName(k).toLowerCase()}`,
-    h('div',{class:'sec'},h('p',{class:'stat'},`Razem ${money(total)}`),h('ul',{class:'list'},lines.filter(Boolean)),
-      sav&&now.net<0&&h('p',{class:'hint'},`Brakuje ${money(-now.net)}. Ta kwota jest doliczona do długu.`),
-      sav&&!counted(k)&&spentOf(k)>0&&h('p',{class:'hint'},'Ten miesiąc doliczy się, gdy wpiszesz przychód.')),
-    h('div',{class:'sec'},h('h3',{},ed?'Zmień wpis':sav?'Popraw ręcznie':'Dopisz dług lub spłatę'),
-      !ed&&h('p',{class:'hint'},sav?'To, co zostaje z każdego miesiąca, dolicza się samo. Tutaj wpisz pieniądze odłożone wcześniej albo poprawkę.':'Jeśli spłatę wpisujesz też jako wydatek, odznacz pole pod opisem, żeby nie policzyć jej dwa razy.'),f),
-    list.length>0&&h('div',{class:'sec'},h('h3',{},'Ręczne wpisy'),entryList(list,editing,e=>sheetWallet(w,e),a=>sav?(a<0?'Odjęte':'Dodane'):names[+(a<0)])));
-  if(ed)dlg.querySelector('input[name=a]').focus();
+/* Stan oszczędności albo długu: nowa kwota lub zmiana o tyle. Nic się tu nie dolicza samo. */
+function sheetBal(id){
+  const k=cur,list=S.bal[id],now=balAt(id,k),sav=id==='sav',mine=list.some(l=>l.from===k);
+  const done=v=>{const c=cur,back=undo();if(v===null)S.bal[id]=list.filter(l=>l.from!==k);else setLimit(list,k,v);save();closeSheet();say(`${BAL[id]}: ${money(balAt(id,k))}`,()=>{back();if(S.months[c])cur=c})};
+  openSheet(BAL[id],mName(k),
+    h('div',{class:'sec'},h('p',{class:'stat'},`${sav?'Masz':'Do spłaty'} ${money(now)}`),form(f=>{
+        const a=parse(f.elements.a.value),t=f.elements.t.value;if(a===null||(t!=='='&&!a))return fail(f,BAD);
+        const v=t==='='?a:t==='+'?now+a:now-a;
+        if(v<0)return fail(f,sav?`Masz tylko ${money(now)}.`:`Do spłaty jest tylko ${money(now)}.`);
+        done(v);
+      },
+      h('div',{class:'opts three',role:'radiogroup','aria-label':'Co wpisujesz'},[['=','Nowy stan'],['+','Dodaj'],['-',sav?'Odejmij':'Spłata']].map(([v,l],i)=>h('label',{},h('input',{type:'radio',name:'t',value:v,checked:!i}),h('span',{},l)))),
+      amountField('Kwota'),h('p',{class:'err',role:'alert'}),
+      h('p',{class:'hint'},'Ta kwota zmienia się tylko wtedy, gdy ją tu wpiszesz. Zostaje też w kolejnych miesiącach.'),
+      h('button',{class:'btn main',type:'submit'},'Zapisz'),
+      mine&&h('button',{class:'btn del',type:'button',onclick:()=>done(null)},'Usuń wpis z tego miesiąca'))),
+    list.length>0&&h('div',{class:'sec'},h('h3',{},'Historia'),h('ul',{class:'list'},list.slice().reverse().map((l,i,a)=>h('li',{},h('div',{class:'li'},h('span',{class:'t'},mName(l.from),a[i+1]&&h('span',{class:'d'},sgn(l.v-a[i+1].v))),h('b',{},money(l.v))))))));
+  dlg.querySelector('input[name=a]').focus();
 }
 function addMonth(k){
   if(S.months[k]){say(`${mName(k)} już jest`);return}
@@ -667,7 +656,7 @@ function sheetMonths(){
       h('div',{class:'row'},h('label',{},'Miesiąc',h('select',{name:'m'},MN.map((x,i)=>h('option',{value:pad(i+1),selected:i===mi(nowKey())},x)))),
         h('label',{},'Rok',h('select',{name:'y'},Array.from({length:12},(_,i)=>y0-6+i).map(y=>h('option',{value:y,selected:y===y0},y))))),
       h('button',{class:'btn',type:'submit'},'Dodaj wybrany'))),
-    ks.length>1&&h('div',{class:'sec'},h('button',{class:'btn del',onclick:()=>confirmSheet(`Usunąć ${mName(cur).toLowerCase()}?`,cnt?`Zniknie też ${cnt} ${plural(cnt,'wpis','wpisy','wpisów')} z tego miesiąca, a oszczędności i dług policzą się od nowa.`:'W tym miesiącu nie ma żadnych wpisów.','Usuń miesiąc',()=>{const d=cur,back=undo();delete S.months[d];pick();save();closeSheet();say(`Usunięto: ${mName(d)}`,back)})},`Usuń ${mName(cur).toLowerCase()}`)));
+    ks.length>1&&h('div',{class:'sec'},h('button',{class:'btn del',onclick:()=>confirmSheet(`Usunąć ${mName(cur).toLowerCase()}?`,cnt?`Zniknie też ${cnt} ${plural(cnt,'wpis','wpisy','wpisów')} z tego miesiąca. Wpisane oszczędności i długi zostaną.`:'W tym miesiącu nie ma żadnych wpisów.','Usuń miesiąc',()=>{const d=cur,back=undo();delete S.months[d];pick();save();closeSheet();say(`Usunięto: ${mName(d)}`,back)})},`Usuń ${mName(cur).toLowerCase()}`)));
 }
 
 /* ---------- Kopia z osobnej aplikacji Wydatki ---------- */
@@ -685,23 +674,23 @@ function settings(){
     h('div',{class:'sec'},h('label',{},'Waluta',h('select',{onchange:e=>{S.cur=e.target.value;save();say('Zmieniono walutę')}},[...new Set([...CURS,S.cur])].map(c=>h('option',{value:c,selected:c===S.cur},c)))),h('p',{class:'hint'},'Zmienia się tylko oznaczenie. Kwoty nie są przeliczane.')),
     h('div',{class:'sec'},h('button',{class:'btn',type:'button',onclick:sheetCats},'Edytuj kategorie'),h('button',{class:'btn',type:'button',onclick:()=>{closeSheet();H.open('look')}},'Wygląd aplikacji'),h('button',{class:'btn',type:'button',onclick:()=>{closeSheet();H.open('data')}},'Kopia danych')),
     h('div',{class:'sec'},h('h3',{},'Osobna aplikacja Wydatki'),h('p',{class:'hint'},'Przenieś z niej dane: w tamtej aplikacji Ustawienia i „Zapisz kopię”, a tutaj wczytaj ten plik.'),h('button',{class:'btn',type:'button',onclick:choose},'Wczytaj kopię Wydatków')),
-    h('div',{class:'sec'},h('button',{class:'btn del',type:'button',onclick:()=>confirmSheet('Usunąć wszystkie wydatki?','Znikną wszystkie miesiące, kategorie, oszczędności i dług. Zadania, nawyki i kalendarz zostaną.','Usuń wydatki',()=>{H.before();const back=undo();S=fresh();pick();save();closeSheet();say('Usunięto wszystkie wydatki',back)})},'Usuń wszystkie wydatki')));
+    h('div',{class:'sec'},h('button',{class:'btn del',type:'button',onclick:()=>confirmSheet('Usunąć wszystkie wydatki?','Znikną wszystkie miesiące, kategorie, oszczędności i długi. Zadania, nawyki i kalendarz zostaną.','Usuń wydatki',()=>{H.before();const back=undo();S=fresh();pick();save();closeSheet();say('Usunięto wszystkie wydatki',back)})},'Usuń wszystkie wydatki')));
 }
 /* Czytelny wydruk do kopii planera */
 function html(E){
   if(!last)return'';const row=l=>l.map(e=>`${E(money(e.a))}${e.n?' '+E(e.n):''}`).join('; ');
-  return `<h2>Wydatki</h2><ul>${keys().map(k=>`<li><b>${E(mName(k))}</b>: przychód ${E(money(incomeOf(k)))}, wydatki ${E(money(spentOf(k)))}, zaoszczędzone ${E(perc(pct(incomeOf(k),spentOf(k))))}<ul>${S.cats.filter(c=>S.months[k].exp[c.id]).map(c=>`<li>${E(c.name)}: ${E(money(spentIn(k,c.id)))}<br><small>${row(S.months[k].exp[c.id])}</small></li>`).join('')}</ul></li>`).join('')}</ul><p>Oszczędności: ${E(money(wealth(keys().pop()).sav))}. Dług: ${E(money(wealth(keys().pop()).debt))}.</p>`;
+  return `<h2>Wydatki</h2><ul>${keys().map(k=>`<li><b>${E(mName(k))}</b>: przychód ${E(money(incomeOf(k)))} (z pracy ${E(money(incFrom(k,'inc')))}, z pożyczki ${E(money(incFrom(k,'loan')))}), wydatki ${E(money(spentOf(k)))}, plus / minus ${E(sgn(incomeOf(k)-spentOf(k)))}, zaoszczędzone ${E(perc(pct(incomeOf(k),spentOf(k))))}<ul>${S.cats.filter(c=>S.months[k].exp[c.id]).map(c=>`<li>${E(c.name)}: ${E(money(spentIn(k,c.id)))}<br><small>${row(S.months[k].exp[c.id])}</small></li>`).join('')}</ul></li>`).join('')}</ul><p>${Object.keys(BAL).map(id=>E(BAL[id]+': '+money(balAt(id,keys().pop())))).join('. ')}.</p>`;
 }
 const demo=()=>{const c=(n,v,t,p,o)=>`<div class="w-cell${o?' w-over':''}" style="--p:${p}"><span class="w-n">${n}</span><span class="w-v" style="--n:5">${v}<small>\u00a0${S.cur.replace(/[<>&]/g,'')}</small></span><span class="w-s">${t}</span></div>`;return `<div class="wy"><div class="w-grid">${c('Jedzenie','640','z 1\u00a0000',64)}${c('Transport','430','30 ponad limit',0,true)}</div></div>`};
 const title=()=>MN[mi(cur)]+(my(cur)===my(nowKey())?'':' '+my(cur));
 const step=n=>{const ks=keys(),k=ks[ks.indexOf(cur)+n];if(k){cur=k;first=true}};
 return{mount,sync,showCur,settings,choose,offer,is,html,demo,title,step,clean:o=>JSON.stringify(clean(o)),months:()=>{sync();sheetMonths()},ends:()=>{const ks=keys(),i=ks.indexOf(cur);return[i<=0,i>=ks.length-1]},open:()=>dlg.open,
-  test:()=>({S,set:s=>{S=clean(s);pick();save()},keys,wealth,incomeOf,spentOf,pct,perc,parse,lowest,limitAt,clean,go:k=>{cur=k;first=true}})};
+  test:()=>({S,set:s=>{S=clean(s);pick();save()},keys,balAt,incomeOf,spentOf,pct,perc,parse,limitAt,clean,go:k=>{cur=k;first=true}})};
 };
 </script>
 <script>
 {
-const VER='2026-12-31 03:16';
+const VER='2026-12-31 21:16';
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const P={money:'M4 7.500h14.500a1.500 1.500 0 011.500 1.500v9a1.500 1.500 0 01-1.500 1.500H5.500A1.500 1.500 0 014 18zM4 7.500V6a1.500 1.500 0 011.500-1.500H16v3M15.800 13.500h.01',table:'M4 5h16v14H4zM4 9.700h16M4 14.300h16M9.500 5v14',clip:'M20 11.500l-8.200 8.200a4.800 4.800 0 01-6.800-6.800l8.500-8.500a3.200 3.200 0 014.500 4.500l-8.400 8.400a1.600 1.600 0 01-2.300-2.300l7.700-7.600',out:'M4 6.500h15M4 12h7M4 17.500h7M17 11.500v8M13 15.500h8',file:'M6 3.500h8l4.500 4.500v12.500H6zM13.500 3.500V8.500h5',send:'M12 15V4M8 7.800l4-4 4 4M7 11H5v9.500h14V11h-2',check:'M5 12.5l4.5 4.5L19 7.5',minus:'M6 12h12',x:'M6 6l12 12M18 6L6 18',plus:'M12 5v14M5 12h14',left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',star:'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.500 9.700l5.900-.8z',sun:'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400',cal:'M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4',list:'M4 6.500l1.500 1.500L8 5M4 16.500l1.500 1.500L8 15M12 7h8M12 17h8',hab:'M4 13l3.500 3.500L14 9M12 16.500L20 8',find:'M11 4a7 7 0 100 14 7 7 0 000-14zM16.200 16.200L20.500 20.500',eye:'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5z',off:'M4 4l16 16M9 6a9.700 9.700 0 013-.5c6 0 9.500 6.500 9.500 6.500a16 16 0 01-3 3.700M6 8a16 16 0 00-3.500 4S6 18.500 12 18.500c1.300 0 2.500-.3 3.500-.8',dots:'M5 12h.01M12 12h.01M19 12h.01',up:'M6 15l6-6 6 6',down:'M6 9l6 6 6-6',back:'M20 12H5M11 5.500L4.500 12l6.500 6.500',chart:'M5 19.500V12M10 19.500V5M15 19.500v-9M20 19.500V8',look:'M12 3.500a8.500 8.500 0 000 17c1.500 0 2-1 1.500-2.200-.6-1.600.4-2.800 2-2.800h2a3 3 0 003-3c0-5-3.800-9-8.500-9zM8 11h.01M11 7.500h.01M15.500 8.500h.01',bin:'M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 12.500h9L17.500 7M10.200 10.500v5.500M13.800 10.500v5.500',grip:'M5 9h14M5 15h14',into:'M3.500 6.500h6l2 2.500h9v10.500h-17zM10 14.500h6M13.500 12l2.500 2.500-2.500 2.500',fire:'M12 3c1 4 5.500 5.500 5.500 11a5.500 5.500 0 01-11 0c0-2.500 1.500-4 2.500-5 .3 1.500 1 2.300 2 2.500C11 8.500 10.500 6 12 3z'};
 const I=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
@@ -747,7 +736,7 @@ let tt;const toast=(m,undo)=>{clearTimeout(tt);const b=$('toast');b.innerHTML='<
   ($('dlg').open?$('dlg'):$('wdlg').open?$('wdlg'):document.body).append(b);b.hidden=false;tt=setTimeout(()=>b.hidden=true,6000)};
 
 // ---------- state of the view ----------
-const U={tab:'dzis',day:today(),list:'',cal:'month',hide:false,done:true,fold:false,foldCal:false,loose:false,sort:'new'};
+const U={tab:'dzis',day:today(),list:'',cal:'month',hide:false,done:true,fold:false,foldCal:false,sort:'new'};
 try{Object.assign(U,JSON.parse(localStorage.getItem('planer-ui')||'{}'),{day:today()})}catch{}
 const keep=()=>{try{const{day,quiet,...r}=U;localStorage.setItem('planer-ui',JSON.stringify(r))}catch{}};
 
@@ -795,7 +784,7 @@ const str=h=>{const n=run(h);return n<0?`<span class="str neg" role="img" title=
 // A task of My day that was not done goes on to the next day, until it is ticked or taken off.
 const inMy=t=>!t.done&&!!(t.my&&t.my<=today()||t.due&&t.due<=today());
 const lists=()=>of('list').sort((a,b)=>(a.o??0)-(b.o??0));
-// '' stands for tasks that are on none of the person's lists. They stand folded under the first list, or alone when there is no list yet.
+// '' stands for tasks that are on none of the person's lists. They show in the tab only when there is no list yet; search always finds them.
 const listOf=t=>t.list&&get(t.list)?t.list:'',inList=l=>t=>listOf(t)===l,inTab=inList;
 // Own order: tasks that were never placed by hand stand first, the newest on top.
 const sorted=(a,k=U.sort)=>a.sort((x,y)=>({new:0,own:(x.o??-1e9)-(y.o??-1e9),due:(x.due||'9').localeCompare(y.due||'9'),abc:x.title.localeCompare(y.title,'pl'),star:!!y.star-!!x.star})[k]||(y.at||0)-(x.at||0));
@@ -892,12 +881,11 @@ const V={
   return[bar('Nawyki',ib(U.hide?'eye':'off',U.hide?'Pokaż ukończone':'Ukryj ukończone','hide')+mv()+ib('plus','Nowy nawyk','newhab'))+week(),
   (vis.map(h=>`<div class="hab" data-h="${E(h.id)}"><div class="t"><button data-a="habit" data-id="${E(h.id)}">${E(h.name)}</button>${str(h)}${vis.length>1?`<button class="grip" data-a="grip" data-id="${E(h.id)}" aria-label="Przestaw: ${E(h.name)}">${I('grip')}</button>`:''}</div><div class="cells">${DS.map((d,i)=>{const s=add(a,i),x=st(h,s);return`<button data-a="cell" data-id="${E(h.id)}" data-d="${s}" class="${x||''} ${s===today()?'n':''} ${s>today()?'f':''}" ${s>today()?'disabled':''} aria-label="${E(F(s,{weekday:'long',day:'numeric'}))}: ${SAY[x]}">${IC[x]?I(IC[x]):''}</button>`}).join('')}</div></div>`).join('')||`<p class="empty">${hs.length?'Wszystko na ten dzień ukończone.':'Nie masz jeszcze nawyków.'}</p>`)+`<button class="lnk" data-a="newhab">${I('plus')}Dodaj nawyk</button>`]},
  zadania:()=>{const ls=lists();if(!ls.some(l=>l.id===U.list))U.list=ls[0]?.id??'';
-  const cur=U.list,L=get(cur),ts=of('task').filter(inTab(cur)),late=(a,b)=>(b.doneAt||0)-(a.doneAt||0),dn=ts.filter(t=>t.done).sort(late),un=L&&cur===ls[0].id?of('task').filter(inTab('')):[];
+  const cur=U.list,L=get(cur),ts=of('task').filter(inTab(cur)),late=(a,b)=>(b.doneAt||0)-(a.doneAt||0),dn=ts.filter(t=>t.done).sort(late);
   const c=x=>`<button data-a="list" data-id="${E(x.id)}" class="${cur===x.id?'on':''}" aria-pressed="${cur===x.id}"><i class="dot" style="background:${E(x.c)};box-shadow:0 0 0 2px #fff"></i>${E(x.name)} ${of('task').filter(t=>!t.done&&inTab(x.id)(t)).length||''}</button>`;
   return[bar(L?L.name:'Zadania',ib('find','Szukaj','find')+(L?ib('dots','Edytuj listę','editlist',`data-id="${E(cur)}"`):''))+`<div class="chips">${ls.map(c).join('')}<button data-a="newlist">${I('plus')}Lista</button></div>`,
   `<div style="text-align:right"><select class="s" id="sort" aria-label="Sortowanie">${[['new','Najnowsze'],['own','Własna kolejność'],['due','Według terminu'],['star','Ważne najpierw'],['abc','Alfabetycznie']].map(([k,v])=>`<option value="${k}" ${U.sort===k?'selected':''}>${v}</option>`).join('')}</select></div>${part('open',sorted(ts.filter(t=>!t.done)),t=>task(t))||'<p class="empty">Brak otwartych zadań. Dopisz pierwsze na dole.</p>'}`
-  +(dn.length?doneHead('fold',dn.length,'clear')+(U.fold?'':part('done',dn,t=>task(t))):'')
-  +(un.length?`<h2 style="margin-top:12px"><button class="lnk" data-a="fold" data-id="loose" aria-expanded="${!!U.loose}">${I(U.loose?'down':'right')}Zadania bez listy ${un.length}</button></h2>${U.loose?part('loose',[...sorted(un.filter(t=>!t.done)),...un.filter(t=>t.done).sort(late)],t=>task(t,true)):''}`:'')]},
+  +(dn.length?doneHead('fold',dn.length,'clear')+(U.fold?'':part('done',dn,t=>task(t))):'')]},
  kalendarz:()=>[bar(MO[+U.day.slice(5,7)-1]+(U.day.slice(0,4)===today().slice(0,4)?'':' '+U.day.slice(0,4)),mv()+ib('plus','Nowe wydarzenie','newev'))+`<div class="seg">${[['month','Miesiąc'],['week','Tydzień'],['day','Dzień'],['plan','Plan']].map(([k,v])=>`<button data-a="cal" data-id="${k}" class="${U.cal===k?'on':''}" aria-pressed="${U.cal===k}">${v}</button>`).join('')}</div>`,
   ({month:vMonth,week:()=>vGrid(7),day:()=>vGrid(1),plan:vPlan})[U.cal]()+calDoneList()],
  // The two tabs of the expenses draw themselves (WY.mount). Here is only their header.
@@ -939,7 +927,7 @@ const OPEN={
    info=`<div class="nums"><div><b ${run(h)<0?'style="color:var(--red)"':''}>${minus(run(h))}</b>seria</div><div><b>${best(h)}</b>rekord</div><div><b>${Object.values(h.marks||{}).filter(x=>x==='d').length}</b>razem</div><div><b>${d+m?Math.round(d/(d+m)*100)+'%':'–'}</b>30 dni</div></div><div><div class="heat" role="img" aria-label="Ostatnie 12 tygodni">${Array.from({length:84},(_,i)=>{const s=add(a,i),x=st(h,s);return`<i class="${s>t?'x':x==='o'?'':x}" title="${E(nice(s))}"></i>`}).join('')}</div><p class="meta" style="margin-top:6px">Ostatnie 12 tygodni, od poniedziałku do niedzieli w kolumnie</p></div>`}
   sheet(id?'Nawyk':'Nowy nawyk',`<form id="fm">${info}${fl('Nazwa',`<textarea name="name" id="f-name" rows="2" maxlength="300" required>${E(h.name)}</textarea>`)}<div><p class="meta" style="margin-bottom:6px">W które dni</p><div class="wd">${DS.map((d,i)=>`<label><input type="checkbox" name="days" id="f-d${i}" value="${i}" ${!h.days?.length||h.days.includes(i)?'checked':''}>${d}</label>`).join('')}</div></div><button class="go">Zapisz</button>
   ${id?`<div class="qs"><button type="button" data-a="hup" data-n="-1">Wyżej</button><button type="button" data-a="hup" data-n="1">Niżej</button><button type="button" data-a="hzero">Wyzeruj historię</button></div><button type="button" class="del" data-a="hdel">Usuń nawyk</button>`:''}</form>`)},
- list:id=>{const l=id?get(id):{name:'',c:CO[2]};if(!l)return;D={type:'list',id};sheet(id?'Lista':'Nowa lista',`<form id="fm">${fl('Nazwa',`<input name="name" id="f-name" value="${E(l.name)}" maxlength="60" required>`)}${colors(l.c)}<button class="go">Zapisz</button>${id&&of('task').some(inList(id))?fl('Zamień całą listę w jedno zadanie z krokami',`<select id="f-one"><option value="">Wybierz, gdzie ma być to zadanie</option>${lists().filter(x=>x.id!==id).map(x=>`<option value="${E(x.id)}">Na liście: ${E(x.name)}</option>`).join('')}<option value="-">Bez listy</option></select>`):''}${id?'<button type="button" class="del" data-a="ldel">Usuń listę i jej zadania</button>':''}</form>`)},
+ list:id=>{const l=id?get(id):{name:'',c:CO[2]};if(!l)return;D={type:'list',id};sheet(id?'Lista':'Nowa lista',`<form id="fm">${fl('Nazwa',`<input name="name" id="f-name" value="${E(l.name)}" maxlength="60" required>`)}${colors(l.c)}<button class="go">Zapisz</button>${id&&of('task').some(inList(id))?fl('Zamień całą listę w jedno zadanie z krokami',`<select id="f-one"><option value="">Wybierz, gdzie ma być to zadanie</option>${lists().filter(x=>x.id!==id).map(x=>`<option value="${E(x.id)}">Na liście: ${E(x.name)}</option>`).join('')}${lists().length>1?'':'<option value="-">Bez listy</option>'}</select>`):''}${id?'<button type="button" class="del" data-a="ldel">Usuń listę i jej zadania</button>':''}</form>`)},
  data:()=>{D={type:'data'};const fs=allFiles();let last=C.kopia||'';try{last||=localStorage.getItem('planer-kopia')||''}catch{}
   sheet('Ustawienia i kopia',`<form id="fm"><button type="button" class="del" style="color:var(--ink);display:flex;align-items:center;justify-content:center;gap:8px" data-a="look">${I('look')}Wygląd aplikacji</button><button type="button" class="del" style="color:var(--ink)" data-a="wset">Ustawienia wydatków</button><button type="button" class="del" style="color:var(--ink);display:flex;align-items:center;justify-content:center;gap:8px" data-a="sum">${I('chart')}Podsumowanie tygodnia</button><p><b>Dane są tylko w tym telefonie.</b> Nie ma konta ani serwera. Kopia zawiera też wydatki. Usunięcie ikony planera usuwa też dane, więc rób kopię.</p><button type="button" class="go" data-a="file">Zapisz kopię do pliku</button><button type="button" class="del" style="color:var(--ink)" data-a="copy">Skopiuj jako tekst</button><button type="button" class="del" style="color:var(--ink)" data-a="olds">Wcześniejsze wersje</button><div id="olds"></div><button type="button" class="del" style="color:var(--ink)" data-a="imp">Importuj z innych aplikacji</button><p class="meta" id="last">${last?'Ostatnia kopia: '+E(nice(last)):'Nie masz jeszcze kopii.'}</p>
   ${fl('Wczytaj kopię',`<textarea id="f-imp" rows="4" placeholder="Wklej tu skopiowany tekst" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>`)}<p id="err" role="alert" style="color:var(--red)" hidden></p><button type="button" class="go" data-a="paste">Wczytaj</button><p class="meta">Zastąpi to, co jest teraz w aplikacji.</p><button type="button" class="del" data-a="wipe">Usuń wszystkie wpisy</button><p class="meta">${fs.length?`Załączniki: ${fs.length}, razem ${kb(fs.reduce((n,f)=>n+f.s,0))}. Są w kopii zapisanej do pliku, ale nie w skopiowanym tekście.<br>`:''}Wersja planera: ${VER}</p></form>`)},
@@ -1075,7 +1063,7 @@ dlg.addEventListener('submit',e=>{e.preventDefault();const f=e.target,d=D;if(!d|
    if(v.date<today()&&v.date!==(d.id&&get(d.id)?.date))v.nf=today();
    d.id?patch(d.id,v):(make({k:'event',...v}),U.tab!=='dzis'?U.day=v.date:v.date>U.day||v.end<U.day?toast('Dodano do kalendarza: '+nice(v.date)):0)}
   if(d.type==='habit'){const name=f.name.value.trim();let days=[...f.querySelectorAll('[name=days]:checked')].map(x=>+x.value);if(!name)return;if(days.length===7)days=[];d.id?patch(d.id,{name,days}):make({k:'habit',name,days,start:today(),marks:{},o:Math.max(0,...habits().map(h=>h.o??0))+1})}
-  if(d.type==='list'){const name=f.querySelector('[name=name]').value.trim(),c=f.c.value;if(!name)return;if(d.id)patch(d.id,{name,c});else{U.list=make({k:'list',name,c,o:Date.now()});keep()}}
+  if(d.type==='list'){const name=f.querySelector('[name=name]').value.trim(),c=f.c.value;if(!name)return;if(d.id)patch(d.id,{name,c});else{const un=lists().length?[]:of('task').filter(inList(''));U.list=make({k:'list',name,c,o:Date.now()});for(const t of un)patch(t.id,{list:U.list});keep()}}
   shut()});
 
 // ---------- actions ----------
